@@ -7,6 +7,7 @@ import fs from 'fs';
 import { Server } from 'socket.io';
 import { prisma } from './db.js';
 import * as q from './queue.js';
+import { getMarket, startMarketPoller } from './market.js';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const UNIT_NAME = process.env.UNIT_NAME ?? 'BRI UNIT';
@@ -72,6 +73,13 @@ app.get('/api/report/daily', wrap(async (req, res) => {
   res.json(await q.dailyReport(date));
 }));
 
+// Data saham BBRI untuk slide TV (diambil otomatis oleh server)
+app.get('/api/market/bbri', (_req, res) => {
+  const m = getMarket();
+  if (!m) return res.status(503).json({ error: 'Data pasar belum tersedia' });
+  res.json(m);
+});
+
 // ---------- Sajikan hasil build web (opsional, untuk produksi) ----------
 const dist = path.resolve(process.cwd(), '../web/dist');
 if (fs.existsSync(dist)) {
@@ -86,5 +94,6 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => console.log(`Server antrian berjalan di http://0.0.0.0:${PORT}`));
+startMarketPoller();
 
 process.on('SIGINT', async () => { await prisma.$disconnect(); process.exit(0); });
