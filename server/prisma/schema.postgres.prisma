@@ -1,0 +1,55 @@
+// Skema KHUSUS DEMO di Render (PostgreSQL). Pengembangan lokal tetap memakai schema.prisma (MySQL).
+// Jika schema.prisma diubah, ubah juga file ini agar tetap sama.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TicketStatus {
+  WAITING
+  CALLING
+  SERVING
+  DONE
+  SKIPPED
+}
+
+// Jenis layanan: A = Customer Service, B = Teller
+model Service {
+  id       Int       @id @default(autoincrement())
+  code     String    @unique @db.VarChar(2)
+  name     String
+  counters Counter[]
+  tickets  Ticket[]
+}
+
+// Loket / counter milik satu jenis layanan
+model Counter {
+  id        Int      @id @default(autoincrement())
+  name      String
+  serviceId Int
+  service   Service  @relation(fields: [serviceId], references: [id])
+  tickets   Ticket[]
+}
+
+model Ticket {
+  id         Int          @id @default(autoincrement())
+  serviceId  Int
+  service    Service      @relation(fields: [serviceId], references: [id])
+  counterId  Int?
+  counter    Counter?     @relation(fields: [counterId], references: [id])
+  number     Int
+  queueDate  String       @db.VarChar(10) // YYYY-MM-DD, nomor reset tiap hari
+  status     TicketStatus @default(WAITING)
+  createdAt  DateTime     @default(now())
+  calledAt   DateTime?
+  servedAt   DateTime?
+  finishedAt DateTime?
+
+  @@unique([serviceId, queueDate, number])
+  @@index([queueDate, status])
+}
